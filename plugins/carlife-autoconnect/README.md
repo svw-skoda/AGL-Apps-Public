@@ -1,4 +1,4 @@
-# CarLife 自动连接 0.1.1
+# CarLife 自动连接 0.1.2
 
 适用于上汽大众 ID.6 X 中国版 ICAS3 S2995，HMI HCN1.1.134。手机连上车机热点与蓝牙并发起无线 CarLife 后，插件通过车机本地服务请求连接。BetterMEB Supervisor 托管前台进程，默认关闭自启。
 
@@ -29,12 +29,14 @@
 
 ## 生命周期与回退
 
-watcher 读到无线 CarLife 状态且触发方式可用后，manager 才在 `$PLUGIN_TMP_DIR/ready` 写入非空回执。等待超时或进程退出时由 BetterMEB 显示失败，需手动重新启动。
+watcher 确认 RSI 返回有效服务快照且触发方式可用后，manager 在 `$PLUGIN_TMP_DIR/ready` 写入非空回执。无线 CarLife 服务尚未出现时，插件保持运行，在 `$PLUGIN_DATA_DIR/status` 记录 `state=waiting_service`，并在 `watcher.log` 提示等待手机提供无线 CarLife 服务；服务出现后自动继续原有连接流程。运行就绪不代表手机已经连接，仍以实际进入 CarLife 和日志出现 `已 connected` 为准。
+
+订阅确认、权限错误、空输出或 RSI 不可用不会满足首次就绪条件。首次就绪等待超时、配置无效或进程退出时由 BetterMEB 显示失败，需排除原因后手动重新启动。就绪后临时读不到有效快照时记录 `state=unknown` 并继续轮询，不会发起连接。
 
 BetterMEB 停止插件后，检查 `$PLUGIN_TMP_DIR/cleanup.status`。收到 `CLEAN` 后可以升级、卸载或切回 hook 自启。出现 `FAILED` 时保留相关进程记录，可重试清理。插件用 PID、启动时间和 boot ID 核对 watcher、RSI 工具和抓包进程。
 
 回退到 hook 自启时，先在 BetterMEB 停止并禁用插件，随后从备份恢复 `hook.sh` 中的 CarLife 调用。原厂启动脚本和服务无需改动。
 
-0.1.1 为预发布版本。原 hook 方式的自动连接已在 ID.6 X S2995 实车验证。BetterMEB 版通过 ARM64 Linux 模拟验证，覆盖就绪、模拟请求、单实例和强制终止后清理。BetterMEB Supervisor 下的安装、抓包权限、连接和跨重启行为仍待实车确认。
+0.1.2 为预发布版本，修复未出现无线服务时启动约四十秒后退出的问题。原 hook 方式的自动连接已在 ID.6 X S2995 实车验证。BetterMEB 版覆盖就绪、等待服务、模拟请求、单实例和强制终止后清理；手机实际连接和跨重启行为仍需实车确认。
 
 贡献者为 jackyyc。自编脚本采用 [MIT 许可证](https://opensource.org/license/mit)。

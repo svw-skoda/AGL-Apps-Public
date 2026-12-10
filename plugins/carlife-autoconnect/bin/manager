@@ -106,6 +106,7 @@ remaining=40
 while [ "$remaining" -gt 0 ]; do
     managed_state "$WATCH" || break
     if [ -s "$UP" ]; then
+        # The watcher has verified RSI and its trigger, even without a phone.
         printf 'ready pid=%s\n' "$managed_pid" >"$READY.new" &&
             mv -f "$READY.new" "$READY" || exit 1
         while managed_state "$WATCH"; do sleep 1 9>&-; done

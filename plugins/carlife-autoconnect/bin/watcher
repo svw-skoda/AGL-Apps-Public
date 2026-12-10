@@ -7,7 +7,7 @@
 #   rsi 模式：没有抓包权限时的降级路径，用设备出现边沿触发（精度较差，见 README）
 #
 # 运行期文件：
-#   $PLUGIN_TMP_DIR/up        首次读到 CarLife 状态且触发方式可用后写入
+#   $PLUGIN_TMP_DIR/up        首次确认 RSI 服务快照和触发方式可用后写入
 #   $PLUGIN_DATA_DIR/status   最近一次状态（key=value，供排查）
 set -u
 
@@ -52,6 +52,7 @@ SERVICE_TYPE=${SERVICE_TYPE:-$(cfg service_type baiduCarlife)}
 DEVICE_URI_OVERRIDE=${DEVICE_URI:-$(cfg device_uri "")}
 
 CAPTURING=0
+REPORTED_STATE=
 
 log() {
     ts=$(date '+%Y-%m-%d %H:%M:%S')
@@ -122,6 +123,33 @@ snapshot() {
     [ -s "$2" ]
 }
 
+# A subscription acknowledgement or an error is not a usable service snapshot.
+# An empty services array is valid: wireless CarLife may appear after the phone.
+services_snapshot_valid() {
+    awk '
+        {
+            if (depth == 0) frame = ""
+            frame = frame $0 "\n"
+            structural = $0
+            gsub(/"([^"\\]|\\.)*"/, "", structural)
+            opened = gsub(/\{/, "", structural)
+            closed = gsub(/\}/, "", structural)
+            depth += opened - closed
+            if (depth == 0 && closed > 0) {
+                # rsi-subscribe escapes URI slashes. Check one complete frame;
+                # acknowledgements and errors cannot supply separate fields.
+                normalized = frame
+                gsub(/\\/, "", normalized)
+                if (normalized ~ /"data"[[:space:]]*:[[:space:]]*\[/ &&
+                    normalized ~ /"event"[[:space:]]*:[[:space:]]*"\/phoneconnectionmanager\/services#/ &&
+                    normalized ~ /"type"[[:space:]]*:[[:space:]]*"data"/)
+                    received = 1
+            }
+        }
+        END { exit !received }
+    ' "$1"
+}
+
 carlife_state() {
     awk '
         /"connectionState"[[:space:]]*:/ {
@@ -174,6 +202,10 @@ load_state() {
 }
 
 write_status() {
+    if [ "$1" = waiting_service ] && [ "$REPORTED_STATE" != waiting_service ]; then
+        log 'RSI 与触发方式已就绪，等待手机提供无线 CarLife 服务'
+    fi
+    REPORTED_STATE=$1
     {
         echo "state=$1"
         echo "mode=$MODE"
@@ -233,15 +265,25 @@ tick() {
         esac
     fi
 
-    snapshot services "$TMP/svc0.json" || { write_status unknown; return 0; }
+    snapshot services "$TMP/svc0.json" && services_snapshot_valid "$TMP/svc0.json" || {
+        write_status unknown
+        return 0
+    }
+    # Readiness describes a functioning watcher, independent of phone presence.
+    if [ ! -s "$UP" ]; then
+        printf 'up pid=%s mode=%s\n' "$$" "$MODE" >"$UP.new" && mv -f "$UP.new" "$UP" || exit 1
+    fi
+    if ! grep -q '"type"[[:space:]]*:[[:space:]]*"baiduCarlifeWireless"' "$TMP/svc0.json"; then
+        SAVED_URI=""; LAST_PRESENT=0; ARMED=0
+        write_status waiting_service
+        save_state
+        return 0
+    fi
     st0=$(carlife_state "$TMP/svc0.json")
     case "$st0" in
         connected|connecting|disconnected) ;;
         *) write_status unknown; return 0 ;;
     esac
-    if [ ! -s "$UP" ]; then
-        printf 'up pid=%s mode=%s\n' "$$" "$MODE" >"$UP.new" && mv -f "$UP.new" "$UP" || exit 1
-    fi
 
     if [ "$st0" = "connected" ] || [ "$st0" = "connecting" ]; then
         ARMED=0

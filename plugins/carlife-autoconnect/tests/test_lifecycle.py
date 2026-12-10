@@ -12,10 +12,14 @@ PLUGIN = Path(__file__).resolve().parents[1]
 SUBSCRIBE = '''#!/bin/sh
 case "$5" in
     */services)
-        if [ -f "$PLUGIN_DATA_DIR/service-available" ]; then
+        if [ -f "$PLUGIN_DATA_DIR/rsi-unavailable" ]; then
+            printf '{"type":"error","status":"Forbidden"}\\n'
+        elif [ -f "$PLUGIN_DATA_DIR/service-available" ]; then
             state=disconnected
             [ ! -s "$PLUGIN_DATA_DIR/request" ] || state=connected
-            printf '"connectionState": "%s",\\n"type": "baiduCarlifeWireless"\\n' "$state"
+            printf '{"data":[{\\n"connectionState": "%s",\\n"type": "baiduCarlifeWireless"\\n}],\\n"event":"/phoneconnectionmanager/services#test",\\n"type":"data"}\\n' "$state"
+        else
+            printf '{"data":[],"event":"/phoneconnectionmanager/services#test","type":"data"}\\n'
         fi ;;
     */devices)
         if [ -f "$PLUGIN_DATA_DIR/device-present" ]; then
@@ -86,14 +90,14 @@ class LifecycleTest(unittest.TestCase):
     def test_ready_connection_single_instance_and_stop(self):
         self.start()
         status = self.data / "status"
-        self.await_condition(lambda: status.is_file() and "state=unknown\n" in status.read_text(), "unknown state")
-        self.assertFalse(self.ready.exists())
-        (self.data / "service-available").touch()
+        self.await_condition(lambda: status.is_file() and "state=waiting_service\n" in status.read_text(), "waiting for service")
         self.await_condition(self.ready.is_file, "ready")
+        self.assertFalse((self.data / "request").exists())
         original_receipt = self.ready.read_text()
         duplicate = subprocess.run([PLUGIN / "run.sh"], env=self.environment, timeout=8)
         self.assertNotEqual(duplicate.returncode, 0)
         self.assertEqual(self.ready.read_text(), original_receipt)
+        (self.data / "service-available").touch()
         (self.data / "device-present").touch()
         self.await_condition(lambda: "state=connected\n" in status.read_text(), "connected state")
         self.assertIn('"device":"/phoneconnectionmanager/devices/fake-phone"', (self.data / "request").read_text())
@@ -101,6 +105,35 @@ class LifecycleTest(unittest.TestCase):
         self.assertEqual(self.manager.wait(timeout=14), 0)
         self.assertEqual(self.receipt.read_text(), "CLEAN\n")
         self.assertFalse(self.ready.exists())
+
+    def test_waiting_service_survives_old_startup_deadline(self):
+        self.start()
+        self.await_condition(self.ready.is_file, "ready without a phone")
+        time.sleep(42)
+        self.assertIsNone(self.manager.poll())
+        self.assertTrue(self.ready.is_file())
+        self.assertIn("state=waiting_service\n", (self.data / "status").read_text())
+        self.assertFalse((self.data / "request").exists())
+
+    def test_rsi_error_does_not_report_ready_and_recovers(self):
+        unavailable = self.data / "rsi-unavailable"
+        unavailable.touch()
+        self.start()
+        status = self.data / "status"
+        self.await_condition(lambda: status.is_file() and "state=unknown\n" in status.read_text(), "RSI error")
+        self.assertFalse(self.ready.exists())
+        self.assertFalse((self.data / "request").exists())
+        unavailable.unlink()
+        self.await_condition(self.ready.is_file, "ready after RSI recovers")
+        self.assertIn("state=waiting_service\n", status.read_text())
+
+    def test_rsi_error_still_fails_first_startup(self):
+        (self.data / "rsi-unavailable").touch()
+        self.start()
+        self.assertNotEqual(self.manager.wait(timeout=50), 0)
+        self.assertFalse(self.ready.exists())
+        self.assertFalse((self.data / "request").exists())
+        self.assertEqual(self.receipt.read_text(), "CLEAN\n")
 
     def test_independent_cleanup_after_manager_kill(self):
         (self.data / "service-available").touch()
