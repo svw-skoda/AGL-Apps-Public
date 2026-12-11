@@ -1,0 +1,22 @@
+{
+  "schema_version": 2,
+  "catalog_version": 3,
+  "min_bettermeb_version": "3.2.0",
+  "published_at": "2026-12-11T01:24:47Z",
+  "plugin_count": 9,
+  "content_sha256": "f8416831a00dca288fa4fc657134f681a6344e11c7bd0f13137b420ec6150eeb",
+  "files": {
+    "catalog.tsv": {
+      "sha256": "ccf6685bab2c2c624f0810b9e6ea25e8115abddeb7d3886565ec920cd9e8f4c8",
+      "size_bytes": 3025
+    },
+    "index.json": {
+      "sha256": "5da6a44a87362420ec1b805bf5cff18428f42c760e5de8e6cb07094f809e8dc0",
+      "size_bytes": 8342
+    },
+    "catalog-snapshot.tar.gz": {
+      "sha256": "9591ef57c959ca1c037f3a8d3aaf348845ceaf4cf36e8316e6372173e124864b",
+      "size_bytes": 4081
+    }
+  }
+}
