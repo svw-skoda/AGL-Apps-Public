@@ -14,7 +14,7 @@
     "2995",
     "3001"
   ],
-  "downloadUrl": "https://api.github.com/repos/vw-id-headunit-lab/AGL-Apps-Public/contents/packages/auto-day-night-0.2.6.tar.gz?ref=7a35fb3df35b405c9a87e6375a77d9e74a1dce2f",
-  "sha256": "e32e980b68ee3e1601691b49eb2181e7584c0faaa2d1db1321f580de78a9dd84",
-  "releaseAssetId": 836491561
+  "downloadUrl": "https://api.github.com/repos/svw-skoda/AGL-Apps-Public/contents/packages/auto-day-night-0.2.6.tar.gz?ref=d9bb59cfb797215afe8918b8816a2ffe55a08f11",
+  "sha256": "38876b0244412d77ce21da0799607f482802fdf1b928d2b040c0a4778d5af00a",
+  "releaseAssetId": 863157211
 }

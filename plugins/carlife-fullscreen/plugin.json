@@ -13,9 +13,9 @@
     "2995",
     "3001"
   ],
-  "downloadUrl": "https://api.github.com/repos/vw-id-headunit-lab/AGL-Apps-Public/contents/packages/carlife-fullscreen-0.1.2.tar.gz?ref=28de167c2e80c6e53cc91c26e7102f420b3baccb",
+  "downloadUrl": "https://api.github.com/repos/svw-skoda/AGL-Apps-Public/contents/packages/carlife-fullscreen-0.1.2.tar.gz?ref=d9bb59cfb797215afe8918b8816a2ffe55a08f11",
   "sha256": "b5c186b8484bff4d444e4e2d9842b5fdecf881f4ed2fbcb3b9fd559767946441",
-  "releaseAssetId": 844601023,
+  "releaseAssetId": 863157837,
   "min_bettermeb_version": "3.2.6",
   "update_activation": "hmi_restart",
   "update_restart_reason": "更新后重启 HMI，清除旧版已加载的 Agent。",
